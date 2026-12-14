@@ -1,4 +1,37 @@
 <?php
+session_start();
+require_once 'TiketBioskop.php';
+
+if (!isset($_SESSION['riwayat_tiket'])) {
+    $_SESSION['riwayat_tiket'] = [];
+}
+
+$errors = [];
+$sukses = false;
+
+if (isset($_POST['reset'])) {
+    $_SESSION['riwayat_tiket'] = [];
+    header("Location: index.php");
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pesan'])) {
+    $tiket = new TiketBioskop(
+        $_POST['nama'] ?? '',
+        $_POST['film'] ?? '',
+        $_POST['studio'] ?? '',
+        $_POST['hari'] ?? '',
+        $_POST['jumlah'] ?? 0
+    );
+
+    if ($tiket->prosesTransaksi()) {
+        $_SESSION['riwayat_tiket'][] = $tiket->getDetailTiket();
+        $sukses = true;
+    } else {
+        $errors = $tiket->getErrors();
+    }
+}
+
 $daftarFilm = ["Avengers: Secret Wars", "Interstellar", "Agak Laen 2", "Dune: Messiah"];
 ?>
 <!DOCTYPE html>
@@ -25,6 +58,18 @@ $daftarFilm = ["Avengers: Secret Wars", "Interstellar", "Agak Laen 2", "Dune: Me
                     <h5 class="mb-0">Form Pemesanan Tiket</h5>
                 </div>
                 <div class="card-body">
+                    <?php if (!empty($errors)): ?>
+                        <div class="alert alert-danger">
+                            <?php foreach ($errors as $err): ?>
+                                <div><?= $err; ?></div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($sukses): ?>
+                        <div class="alert alert-success">Tiket berhasil dipesan!</div>
+                    <?php endif; ?>
+
                     <form method="POST" action="">
                         <div class="mb-3">
                             <label class="form-label">Nama Pemesan</label>
@@ -64,6 +109,53 @@ $daftarFilm = ["Avengers: Secret Wars", "Interstellar", "Agak Laen 2", "Dune: Me
                         </div>
                         <button type="submit" name="pesan" class="btn btn-primary w-100">Pesan Tiket</button>
                     </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan: Tabel Output -->
+        <div class="col-md-7">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Daftar Tiket Terpesan</h5>
+                    <?php if (!empty($_SESSION['riwayat_tiket'])): ?>
+                        <form method="POST" class="mb-0">
+                            <button type="submit" name="reset" class="btn btn-sm btn-danger">Hapus</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($_SESSION['riwayat_tiket'])): ?>
+                        <p class="text-muted text-center my-3">Belum ada tiket yang dipesan.</p>
+                    <?php else: ?>
+                        <table class="table table-bordered table-striped">
+                            <thead class="table-secondary">
+                                <tr>
+                                    <th>No</th>
+                                    <th>Pemesan</th>
+                                    <th>Film & Studio</th>
+                                    <th>Hari & Kursi</th>
+                                    <th>Total Bayar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php $no = 1; foreach ($_SESSION['riwayat_tiket'] as $item): ?>
+                                    <tr>
+                                        <td><?= $no++; ?></td>
+                                        <td><?= $item['nama']; ?></td>
+                                        <td><?= $item['film']; ?> (<?= $item['studio']; ?>)</td>
+                                        <td><?= $item['hari']; ?> - Kursi: <?= $item['kursi']; ?></td>
+                                        <td>
+                                            Rp <?= number_format($item['total'], 0, ',', '.'); ?>
+                                            <?php if ($item['diskon'] > 0): ?>
+                                                <br><small class="text-success">Diskon Rp <?= number_format($item['diskon'], 0, ',', '.'); ?></small>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
